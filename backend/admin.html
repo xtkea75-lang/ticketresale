@@ -248,15 +248,18 @@
       return;
     }
 
-    tbody.innerHTML = rows.map(t => `
+    tbody.innerHTML = rows.map(t => {
+      const status = t.transfer_status || "SENT";
+      return `
       <tr onclick="window.location.href='admin-ticket.html?id=${t.id}'">
         <td><strong>${escapeHtml(t.event_name)}</strong></td>
         <td>${escapeHtml(t.client_name)}<br><span style="color:var(--tm-gray);font-size:12px;">${escapeHtml(t.client_email)}</span></td>
-        <td><span class="badge ${t.transfer_status}">${t.transfer_status.replace("_"," ")}</span></td>
+        <td><span class="badge ${status}">${status.replace("_"," ")}</span></td>
         <td>${formatMoney(t.price, t.currency)}</td>
         <td>${new Date(t.created_at).toLocaleDateString("en-KE")}</td>
       </tr>
-    `).join("");
+    `;
+    }).join("");
   }
 
   function setupFilters() {
