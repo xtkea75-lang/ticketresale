@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ticket Details — Ticket</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --tm-blue:#026CDF; --tm-blue-dark:#0152a8;
+    --tm-black:#1F262D; --tm-gray:#6b7280;
+    --tm-light:#f5f7fa; --tm-border:#e2e8f0;
+    --radius:10px; --shadow:0 4px 14px rgba(31,38,45,0.06);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--tm-light); color:var(--tm-black);
+  }
+  header {
+    background:#fff; border-bottom:1px solid var(--tm-border);
+    padding:0 24px; display:flex; align-items:center; justify-content:space-between;
+    height:64px; position:sticky; top:0; z-index:100;
+  }
+  .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--tm-black); }
+  .brand svg { width:30px; height:30px; }
+  .brand-name { font-size:18px; font-weight:800; letter-spacing:-0.4px; }
+  .btn-outline {
+    padding:8px 16px; font-size:13px; font-weight:600; background:#fff;
+    border:1px solid var(--tm-border); border-radius:8px; cursor:pointer;
+    color:var(--tm-black); text-decoration:none;
+  }
+  .btn-outline:hover { border-color:var(--tm-blue); color:var(--tm-blue); }
+
+  main { max-width:880px; margin:0 auto; padding:32px 24px 80px; }
+  .loading { text-align:center; padding:60px; color:var(--tm-gray); }
+
+  .head-row {
+    display:flex; justify-content:space-between; align-items:flex-start;
+    gap:16px; flex-wrap:wrap; margin-bottom:20px;
+  }
+  .head-row h1 { font-size:24px; font-weight:800; }
+  .head-row .sub { font-size:13px; color:var(--tm-gray); margin-top:4px; }
+
+  .badge {
+    display:inline-block; padding:5px 12px; font-size:11px; font-weight:700;
+    border-radius:999px; text-transform:uppercase; letter-spacing:0.3px;
+  }
+  .badge.SENT { background:#eff6ff; color:#1d4ed8; }
+  .badge.ACCEPTED { background:#fefce8; color:#a16207; }
+  .badge.PROOF_UPLOADED { background:#fff7ed; color:#c2410c; }
+  .badge.APPROVED { background:#f0fdf4; color:#15803d; }
+  .badge.REJECTED { background:#fef2f2; color:#b91c1c; }
+
+  .card {
+    background:#fff; border:1px solid var(--tm-border);
+    border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:22px; margin-bottom:18px;
+  }
+  .card h2 {
+    font-size:12px; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.6px; color:var(--tm-blue); margin-bottom:16px;
+  }
+  .kv { display:grid; grid-template-columns:160px 1fr; gap:10px 16px; font-size:14px; }
+  .kv .k { color:var(--tm-gray); font-weight:600; }
+  .kv .v { color:var(--tm-black); }
+
+  .actions { display:flex; gap:10px; flex-wrap:wrap; }
+  .btn {
+    padding:11px 20px; font-size:14px; font-weight:700; border-radius:8px;
+    border:none; cursor:pointer;
+  }
+  .btn-primary { background:var(--tm-blue); color:#fff; }
+  .btn-primary:hover { background:var(--tm-blue-dark); }
+  .btn-primary:disabled { opacity:0.6; cursor:not-allowed; }
+  .btn-success { background:#15803d; color:#fff; }
+  .btn-success:hover { background:#166534; }
+  .btn-danger { background:#dc2626; color:#fff; }
+  .btn-danger:hover { background:#b91c1c; }
+  .btn-ghost { background:#fff; color:var(--tm-black); border:1px solid var(--tm-border); }
+  .btn-ghost:hover { border-color:var(--tm-blue); color:var(--tm-blue); }
+
+  .proof-img { max-width:100%; border:1px solid var(--tm-border); border-radius:8px; margin-top:12px; }
+
+  .msg { margin-top:14px; padding:12px 14px; border-radius:8px; font-size:13px; display:none; }
+  .msg.show { display:block; }
+  .msg.error { background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
+  .msg.success { background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; }
+
+  .toast {
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--tm-black); color:#fff; padding:12px 20px;
+    border-radius:8px; font-size:14px; opacity:0; transition:all 0.3s; z-index:9999;
+  }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .link-box { display:flex; gap:8px; margin-top:8px; }
+  .link-box input {
+    flex:1; padding:9px 12px; font-size:13px; font-family:monospace;
+    border:1px solid var(--tm-border); border-radius:8px; background:#fafbfc;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="admin.html" class="brand">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4V8Z" stroke="#026CDF" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v10" stroke="#026CDF" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 3"/></svg>
+    <div class="brand-name">Ticket</div>
+  </a>
+  <a href="admin.html" class="btn-outline">← Back to Dashboard</a>
+</header>
+
+<main id="app">
+  <div class="loading">Loading ticket...</div>
+</main>
+
+<script src="js/supabase.js"></script>
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const ticketId = params.get("id");
+  const app = document.getElementById("app");
+  let ticket = null;
+  let proof = null;
+
+  // Always use current origin (works on ticketsresel.online and localhost)
+  const SITE_BASE = window.location.origin;
+
+  function showMsg(t, type) {
+    const el = document.getElementById("msg");
+    if (!el) return toast(t, type);
+    el.textContent = t; el.className = "msg show " + type;
+  }
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    })[m]);
+  }
+
+  function row(k, v) {
+    if (v === null || v === undefined || v === "") return "";
+    return `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`;
+  }
+
+  async function init() {
+    const session = await requireAuth();
+    if (!session) return;
+    if (!ticketId) { app.innerHTML = `<div class="loading">Missing ticket id.</div>`; return; }
+    await loadTicket();
+    if (!ticket) return;
+    await loadProof();
+    render();
+  }
+
+  async function loadTicket() {
+    const { data, error } = await window.supabase
+      .from("tickets").select("*").eq("id", ticketId).maybeSingle();
+
+    if (error) {
+      app.innerHTML = `<div class="loading">Error: ${esc(error.message)}</div>`;
+      return;
+    }
+    if (!data) {
+      app.innerHTML = `<div class="loading">
+        Ticket not found.<br><br>
+        The ID <code>${esc(ticketId)}</code> does not exist in the database.
+      </div>`;
+      return;
+    }
+    ticket = data;
+  }
+
+  async function loadProof() {
+    const { data } = await window.supabase
+      .from("payment_proofs")
+      .select("*").eq("ticket_id", ticketId)
+      .order("uploaded_at", { ascending: false }).limit(1);
+    proof = (data && data[0]) || null;
+  }
+
+  function render() {
+    if (!ticket) return;
+    const clientLink = `${SITE_BASE}/t.html?token=${ticket.access_token}`;
+
+    app.innerHTML = `
+      <div class="head-row">
+        <div>
+          <h1>${esc(ticket.event_name)}</h1>
+          <div class="sub">Ticket #${esc(ticket.ticket_number || "—")} · ${esc(ticket.client_name)}</div>
+        </div>
+        <span class="badge ${ticket.transfer_status}">${ticket.transfer_status.replace("_"," ")}</span>
+      </div>
+
+      <div class="card">
+        <h2>Client Link (secure — send via email)</h2>
+        <div class="link-box">
+          <input type="text" readonly value="${esc(clientLink)}" id="clientLinkInput" />
+          <button class="btn btn-ghost" onclick="copyLink()">Copy</button>
+        </div>
+        <div class="actions" style="margin-top:14px;">
+          <button class="btn btn-primary" id="sendEmailBtn" ${ticket.transfer_status !== "SENT" ? "disabled" : ""}>
+            ${ticket.transfer_status === "SENT" ? "📧 Send Ticket Email to Client" : "Email already sent"}
+          </button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Event</h2>
+        <div class="kv">
+          ${row("Category", ticket.event_category)}
+          ${row("Start", formatDate(ticket.event_date_start, ticket.event_time_start))}
+          ${row("End", ticket.event_date_end ? formatDate(ticket.event_date_end, ticket.event_time_end) : "")}
+          ${row("Venue", ticket.venue_name)}
+          ${row("Address", [ticket.venue_address, ticket.venue_city, ticket.venue_country].filter(Boolean).join(", "))}
+          ${row("Age Restriction", ticket.age_restriction)}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Seat &amp; Tier</h2>
+        <div class="kv">
+          ${row("Tier", ticket.ticket_tier)}
+          ${row("Section", ticket.section)}
+          ${row("Row", ticket.row_label)}
+          ${row("Seat", ticket.seat_number)}
+          ${row("Seat Type", ticket.seat_type)}
+          ${row("Quantity", ticket.quantity)}
+          ${row("Entry Gate", ticket.entry_gate)}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Client</h2>
+        <div class="kv">
+          ${row("Name", ticket.client_name)}
+          ${row("Email", ticket.client_email)}
+          ${row("Phone", ticket.client_phone)}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Payment</h2>
+        <div class="kv">
+          ${row("Price", formatMoney(ticket.price, ticket.currency))}
+          ${row("Method", ticket.payment_method)}
+          ${row("Instructions", ticket.payment_instructions)}
+          ${row("Deadline", ticket.payment_deadline ? formatDate(ticket.payment_deadline) : "")}
+        </div>
+      </div>
+
+      <div class="card" id="proofCard">
+        <h2>Payment Proof</h2>
+        ${proof ? `
+          <div class="kv">
+            ${row("Status", proof.review_status)}
+            ${row("Uploaded", new Date(proof.uploaded_at).toLocaleString("en-KE"))}
+          </div>
+          ${proof.file_type?.startsWith("image/")
+            ? `<img src="${proof.file_path}" class="proof-img" alt="Proof" />`
+            : `<p style="margin-top:10px;"><a href="${proof.file_path}" target="_blank" class="btn btn-ghost">📄 Open PDF</a></p>`}
+          <div class="actions" style="margin-top:14px;">
+            <button class="btn btn-success" onclick="reviewProof('APPROVED')">Approve</button>
+            <button class="btn btn-danger" onclick="reviewProof('REJECTED')">Reject</button>
+          </div>
+        ` : `<p style="color:var(--tm-gray);font-size:14px;">No proof uploaded yet.</p>`}
+      </div>
+    `;
+
+    document.getElementById("sendEmailBtn")?.addEventListener("click", sendEmail);
+  }
+
+  async function copyLink() {
+    const inp = document.getElementById("clientLinkInput");
+    await navigator.clipboard.writeText(inp.value);
+    toast("Link copied to clipboard", "info");
+  }
+
+  async function sendEmail() {
+    const btn = document.getElementById("sendEmailBtn");
+    btn.disabled = true; btn.textContent = "Sending...";
+    showMsg("Sending email...", "success");
+
+    try {
+      const { data: { session } } = await window.supabase.auth.getSession();
+      const res = await fetch(
+        `${SUPABASE_URL}/functions/v1/send-ticket-email`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ ticket_id: ticket.id }),
+        }
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Send failed");
+      showMsg("✅ Email sent to " + ticket.client_email, "success");
+      btn.textContent = "Email Sent";
+    } catch (err) {
+      showMsg("⚠️ " + err.message, "error");
+      btn.disabled = false; btn.textContent = "📧 Send Ticket Email to Client";
+    }
+  }
+
+  async function reviewProof(status) {
+    const { error } = await window.supabase.from("payment_proofs").update({
+      review_status: status,
+      reviewed_at: new Date().toISOString(),
+    }).eq("id", proof.id);
+
+    if (error) { toast("Error: " + error.message, "error"); return; }
+
+    await window.supabase.from("tickets").update({
+      transfer_status: status === "APPROVED" ? "APPROVED" : "REJECTED",
+      approved_at: status === "APPROVED" ? new Date().toISOString() : null,
+    }).eq("id", ticket.id);
+
+    toast(status === "APPROVED" ? "✅ Proof approved" : "❌ Proof rejected", "success");
+    await loadTicket(); await loadProof(); render();
+  }
+
+  init();
+</script>
+</body>
+</html>
