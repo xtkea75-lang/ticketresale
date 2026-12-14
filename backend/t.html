@@ -181,14 +181,15 @@
 
   function render() {
     if (!ticket) return;
+    const status = ticket.transfer_status || "SENT";
 
-    if (ticket.transfer_status === "PROOF_UPLOADED" || ticket.transfer_status === "APPROVED") {
+    if (status === "PROOF_UPLOADED" || status === "APPROVED") {
       return renderSuccess();
     }
-    if (ticket.transfer_status === "REJECTED") {
+    if (status === "REJECTED") {
       return renderUpload("Your previous proof was rejected. Please upload a new one.");
     }
-    if (ticket.transfer_status === "SENT") {
+    if (status === "SENT") {
       return renderAccept();
     }
     return renderUpload();
@@ -327,6 +328,13 @@
     if (!selectedFile) return;
     const btn = document.getElementById("uploadBtn");
     btn.disabled = true; btn.textContent = "Uploading...";
+
+    // client-side size check (server also enforces)
+    if (selectedFile.size > 10 * 1024 * 1024) {
+      btn.disabled = false; btn.textContent = "Upload Proof";
+      toast("File too large (max 10 MB)", "error");
+      return;
+    }
 
     const ext = selectedFile.name.split(".").pop();
     const path = `${ticket.id}/${Date.now()}.${ext}`;
