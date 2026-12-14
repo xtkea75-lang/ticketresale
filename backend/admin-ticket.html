@@ -301,8 +301,10 @@
           body: JSON.stringify({ ticket_id: ticket.id }),
         }
       );
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || "Send failed");
+      const raw = await res.text();
+      let body = {};
+      try { body = JSON.parse(raw); } catch {}
+      if (!res.ok) throw new Error(body.error || raw || "Send failed");
       showMsg("✅ Email sent to " + ticket.client_email, "success");
       btn.textContent = "Email Sent";
     } catch (err) {
