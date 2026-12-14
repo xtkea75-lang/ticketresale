@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard — Ticket</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --tm-blue: #026CDF;
+    --tm-blue-dark: #0152a8;
+    --tm-black: #1F262D;
+    --tm-gray: #6b7280;
+    --tm-light: #f5f7fa;
+    --tm-border: #e2e8f0;
+    --radius: 10px;
+    --shadow: 0 4px 14px rgba(31, 38, 45, 0.06);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--tm-light);
+    color: var(--tm-black);
+  }
+
+  header {
+    background: #fff;
+    border-bottom: 1px solid var(--tm-border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { width: 30px; height: 30px; }
+  .brand-name { font-size: 18px; font-weight: 800; letter-spacing: -0.4px; }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .header-right .email { font-size: 13px; color: var(--tm-gray); }
+  .btn-outline {
+    padding: 8px 16px; font-size: 13px; font-weight: 600; background: #fff;
+    border: 1px solid var(--tm-border); border-radius: 8px; cursor: pointer; color: var(--tm-black);
+  }
+  .btn-outline:hover { border-color: var(--tm-blue); color: var(--tm-blue); }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .page-head {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 16px; margin-bottom: 24px;
+  }
+  .page-head h1 { font-size: 24px; font-weight: 800; }
+  .btn-primary {
+    padding: 11px 20px; font-size: 14px; font-weight: 700; color: #fff;
+    background: var(--tm-blue); border: none; border-radius: 8px;
+    cursor: pointer; text-decoration: none; display: inline-block;
+  }
+  .btn-primary:hover { background: var(--tm-blue-dark); }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 14px; margin-bottom: 24px;
+  }
+  .stat {
+    background: #fff; border: 1px solid var(--tm-border);
+    border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+  }
+  .stat .num { font-size: 24px; font-weight: 800; }
+  .stat .lbl { font-size: 12px; color: var(--tm-gray); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .toolbar {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 16px;
+  }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    padding: 7px 14px; font-size: 13px; font-weight: 600;
+    background: #fff; border: 1px solid var(--tm-border); border-radius: 999px;
+    cursor: pointer; color: var(--tm-gray);
+  }
+  .tab.active { background: var(--tm-blue); border-color: var(--tm-blue); color: #fff; }
+  .search {
+    flex: 1; min-width: 200px; padding: 9px 14px; font-size: 14px;
+    border: 1px solid var(--tm-border); border-radius: 8px; outline: none;
+  }
+  .search:focus { border-color: var(--tm-blue); }
+
+  .table-card {
+    background: #fff; border: 1px solid var(--tm-border);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead { background: #fafbfc; }
+  th {
+    text-align: left; padding: 12px 16px; font-size: 12px; font-weight: 700;
+    color: var(--tm-gray); text-transform: uppercase; letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--tm-border);
+  }
+  td { padding: 14px 16px; font-size: 14px; border-bottom: 1px solid var(--tm-border); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr { cursor: pointer; transition: background 0.15s; }
+  tbody tr:hover { background: #f8fafc; }
+
+  .badge {
+    display: inline-block; padding: 4px 10px; font-size: 11px; font-weight: 700;
+    border-radius: 999px; text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .badge.SENT { background: #eff6ff; color: #1d4ed8; }
+  .badge.ACCEPTED { background: #fefce8; color: #a16207; }
+  .badge.PROOF_UPLOADED { background: #fff7ed; color: #c2410c; }
+  .badge.APPROVED { background: #f0fdf4; color: #15803d; }
+  .badge.REJECTED { background: #fef2f2; color: #b91c1c; }
+
+  .empty { padding: 60px 20px; text-align: center; color: var(--tm-gray); font-size: 14px; }
+  .loading { padding: 40px; text-align: center; color: var(--tm-gray); }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--tm-black); color: #fff;
+    padding: 12px 20px; border-radius: 8px; font-size: 14px;
+    opacity: 0; transition: all 0.3s; z-index: 9999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 640px) {
+    .header-right .email { display: none; }
+    th:nth-child(4), td:nth-child(4) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4V8Z" stroke="#026CDF" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M12 7v10" stroke="#026CDF" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 3"/>
+    </svg>
+    <div class="brand-name">Ticket</div>
+  </div>
+  <div class="header-right">
+    <span class="email" id="userEmail"></span>
+    <button class="btn-outline" onclick="logout()">Logout</button>
+  </div>
+</header>
+
+<main>
+  <div class="page-head">
+    <h1>Tickets</h1>
+    <a href="admin-new.html" class="btn-primary">+ Create New Ticket</a>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat"><div class="num" id="statTotal">—</div><div class="lbl">Total</div></div>
+    <div class="stat"><div class="num" id="statSent">—</div><div class="lbl">Sent</div></div>
+    <div class="stat"><div class="num" id="statAccepted">—</div><div class="lbl">Accepted</div></div>
+    <div class="stat"><div class="num" id="statProof">—</div><div class="lbl">Proof Uploaded</div></div>
+    <div class="stat"><div class="num" id="statApproved">—</div><div class="lbl">Approved</div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-status="ALL">All</button>
+      <button class="tab" data-status="SENT">Sent</button>
+      <button class="tab" data-status="ACCEPTED">Accepted</button>
+      <button class="tab" data-status="PROOF_UPLOADED">Proof Uploaded</button>
+      <button class="tab" data-status="APPROVED">Approved</button>
+      <button class="tab" data-status="REJECTED">Rejected</button>
+    </div>
+    <input type="text" class="search" id="search" placeholder="Search by client email or event..." />
+  </div>
+
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Event</th>
+          <th>Client</th>
+          <th>Status</th>
+          <th>Price</th>
+          <th>Sent</th>
+        </tr>
+      </thead>
+      <tbody id="ticketRows">
+        <tr><td colspan="5" class="loading">Loading tickets...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<script src="js/supabase.js"></script>
+<script>
+  let allTickets = [];
+  let currentStatus = "ALL";
+  let currentSearch = "";
+
+  async function init() {
+    const session = await requireAuth();
+    if (!session) return;
+    document.getElementById("userEmail").textContent = session.user.email;
+    await loadTickets();
+    setupFilters();
+  }
+
+  async function loadTickets() {
+    const tbody = document.getElementById("ticketRows");
+    const { data, error } = await window.supabase
+      .from("tickets")
+      .select("id, event_name, client_name, client_email, transfer_status, price, currency, sent_at, created_at")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">Error: ${error.message}</td></tr>`;
+      return;
+    }
+
+    allTickets = data || [];
+    updateStats();
+    render();
+  }
+
+  function updateStats() {
+    const c = (s) => allTickets.filter(t => t.transfer_status === s).length;
+    document.getElementById("statTotal").textContent = allTickets.length;
+    document.getElementById("statSent").textContent = c("SENT");
+    document.getElementById("statAccepted").textContent = c("ACCEPTED");
+    document.getElementById("statProof").textContent = c("PROOF_UPLOADED");
+    document.getElementById("statApproved").textContent = c("APPROVED");
+  }
+
+  function render() {
+    const tbody = document.getElementById("ticketRows");
+    let rows = allTickets;
+    if (currentStatus !== "ALL") rows = rows.filter(t => t.transfer_status === currentStatus);
+    if (currentSearch) {
+      const q = currentSearch.toLowerCase();
+      rows = rows.filter(t =>
+        (t.client_email || "").toLowerCase().includes(q) ||
+        (t.event_name || "").toLowerCase().includes(q) ||
+        (t.client_name || "").toLowerCase().includes(q)
+      );
+    }
+
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">No tickets found.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map(t => `
+      <tr onclick="window.location.href='admin-ticket.html?id=${t.id}'">
+        <td><strong>${escapeHtml(t.event_name)}</strong></td>
+        <td>${escapeHtml(t.client_name)}<br><span style="color:var(--tm-gray);font-size:12px;">${escapeHtml(t.client_email)}</span></td>
+        <td><span class="badge ${t.transfer_status}">${t.transfer_status.replace("_"," ")}</span></td>
+        <td>${formatMoney(t.price, t.currency)}</td>
+        <td>${new Date(t.created_at).toLocaleDateString("en-KE")}</td>
+      </tr>
+    `).join("");
+  }
+
+  function setupFilters() {
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        currentStatus = tab.dataset.status;
+        render();
+      });
+    });
+    document.getElementById("search").addEventListener("input", (e) => {
+      currentSearch = e.target.value.trim();
+      render();
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    })[m]);
+  }
+
+  init();
+</script>
+</body>
+</html>
