@@ -407,6 +407,12 @@
     }
 
     const { data: { session } } = await window.supabase.auth.getSession();
+    if (!session) {
+      btn.disabled = false;
+      btn.textContent = "Create & Send Ticket";
+      showMsg("Session expired. Please log in again.", "error");
+      return;
+    }
     payload.created_by = session.user.id;
 
     const { data, error } = await window.supabase
