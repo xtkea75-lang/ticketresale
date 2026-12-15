@@ -1,6 +1,5 @@
 // Supabase Edge Function: send-ticket-email
 // Deploy: supabase functions deploy send-ticket-email
-//   (JWT verification is ENABLED — admin-ticket.html sends the user's access token)
 // Auto-injected: SUPABASE_URL, SUPABASE_SECRET_KEYS, SUPABASE_SERVICE_ROLE_KEY
 // Custom secrets: RESEND_API_KEY, RESEND_FROM, SITE_URL
 
@@ -46,25 +45,36 @@ serve(async (req) => {
     }
     if (!SERVICE_KEY) throw new Error("No service key available");
 
-    const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
+    // ---------- 1a. User client: verify the caller's JWT ----------
+    const userClient = createClient(SUPABASE_URL, SERVICE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { apikey: SERVICE_KEY } },
     });
 
-    // Verify the caller is a valid user
-    const { data: userData, error: userErr } = await supabase.auth.getUser(jwt);
+    const { data: userData, error: userErr } = await userClient.auth.getUser(jwt);
     if (userErr || !userData?.user) {
       throw new Error("Invalid or expired session");
     }
 
-    // Verify the caller is an admin
-    const { data: admin, error: adminErr } = await supabase
+    // ---------- 1b. Admin client: service role ONLY, no user token ----------
+    // This client's headers contain ONLY apikey (service key), never Authorization.
+    // That's what makes the admin_users query bypass RLS as the service role.
+    const adminClient = createClient(SUPABASE_URL, SERVICE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { apikey: SERVICE_KEY } },
+    });
+
+    const { data: admin, error: adminErr } = await adminClient
       .from("admin_users")
       .select("user_id, role")
       .eq("user_id", userData.user.id)
       .maybeSingle();
+
     if (adminErr || !admin) {
-      throw new Error("Caller is not an admin");
+      throw new Error(
+        "Caller is not an admin | adminErr=" + (adminErr?.message || "none") +
+        " | userId=" + userData.user.id
+      );
     }
 
     // ---------- 2. Payload ----------
@@ -72,8 +82,8 @@ serve(async (req) => {
     const ticket_id = body?.ticket_id;
     if (!ticket_id) throw new Error("Missing ticket_id");
 
-    // ---------- 3. Load ticket ----------
-    const { data: ticket, error } = await supabase
+    // ---------- 3. Load ticket (uses adminClient — service role bypasses RLS) ----------
+    const { data: ticket, error } = await adminClient
       .from("tickets")
       .select("*")
       .eq("id", ticket_id)
@@ -155,7 +165,7 @@ serve(async (req) => {
     // ---------- 5. Mark as sent ----------
     const updates: Record<string, unknown> = { sent_at: new Date().toISOString() };
     if (!ticket.transfer_status) updates.transfer_status = "SENT";
-    await supabase.from("tickets").update(updates).eq("id", ticket.id);
+    await adminClient.from("tickets").update(updates).eq("id", ticket.id);
 
     return new Response(JSON.stringify({ ok: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
