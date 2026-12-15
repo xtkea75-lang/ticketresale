@@ -12,7 +12,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const DEFAULT_SITE_URL = "https://ticketsresel.online";
+const DEFAULT_SITE_URL = "https://ticketresale-production.up.railway.app";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
