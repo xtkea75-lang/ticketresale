@@ -1,8 +1,0 @@
-[phases.setup]
-nixPkgs = ["caddy"]
-
-[phases.build]
-cmds = ["echo 'static site'"]
-
-[start]
-cmd = "caddy file-server --root . --listen 0.0.0.0:$PORT"
