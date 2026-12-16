@@ -86,6 +86,31 @@
   }
   .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
 
+  /* NEW: image toggle + upload */
+  .toggle-row {
+    display:flex; align-items:center; gap:10px; margin-bottom:12px;
+    font-size:14px; font-weight:600;
+  }
+  .toggle-row input[type="checkbox"] {
+    width:18px; height:18px; accent-color:var(--tm-blue); cursor:pointer;
+  }
+  .toggle-row label { cursor:pointer; margin:0; font-weight:600; }
+  .upload-box {
+    display:none; border:2px dashed var(--tm-border); border-radius:10px;
+    padding:20px; text-align:center; cursor:pointer;
+    transition:border-color 0.2s, background 0.2s; margin-top:8px;
+  }
+  .upload-box:hover { border-color:var(--tm-blue); background:#f8fafc; }
+  .upload-box .big { font-size:26px; margin-bottom:4px; }
+  .upload-box .txt { font-size:13px; color:var(--tm-gray); }
+  .upload-box .fname { font-size:12px; color:var(--tm-blue); font-weight:700; margin-top:6px; }
+  .upload-box input[type="file"] { display:none; }
+  .upload-thumb {
+    display:none; margin-top:10px; max-width:200px; border:1px solid var(--tm-border);
+    border-radius:8px;
+  }
+  .upload-hint { font-size:12px; color:var(--tm-gray); margin-top:6px; }
+
   @media (max-width:640px) { .grid, .grid-3 { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -124,9 +149,20 @@
           <input type="text" id="eventCategoryCustom" placeholder="Type your category..."
                  style="display:none; margin-top:8px;" disabled />
         </div>
-        <div class="field">
-          <label>Event Image URL (optional)</label>
-          <input type="url" name="event_image_url" placeholder="https://..." />
+        <div class="field full">
+          <label>Event Banner Image</label>
+          <div class="toggle-row">
+            <input type="checkbox" id="useDefaultIcon" checked />
+            <label for="useDefaultIcon">Use default ticket icon (no image)</label>
+          </div>
+          <div class="upload-box" id="imageUploadBox">
+            <div class="big">📷</div>
+            <div class="txt">Click to upload event image<br><small>JPG, PNG or WebP · auto-compressed</small></div>
+            <div class="fname" id="imageFileName"></div>
+            <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp" />
+          </div>
+          <img id="imagePreview" class="upload-thumb" alt="Preview" />
+          <div class="upload-hint" id="imageHint"></div>
         </div>
         <div class="field full">
           <label>Description</label>
@@ -404,6 +440,79 @@
     }
   });
 
+  // ---------- Event image toggle + upload ----------
+  const useDefault = document.getElementById("useDefaultIcon");
+  const uploadBox = document.getElementById("imageUploadBox");
+  const imageInput = document.getElementById("imageInput");
+  const imageFileName = document.getElementById("imageFileName");
+  const imagePreview = document.getElementById("imagePreview");
+  const imageHint = document.getElementById("imageHint");
+
+  let selectedImageBlob = null; // compressed blob, ready to upload
+
+  useDefault.addEventListener("change", () => {
+    if (useDefault.checked) {
+      uploadBox.style.display = "none";
+      imagePreview.style.display = "none";
+      imageHint.textContent = "";
+      selectedImageBlob = null;
+      imageInput.value = "";
+      imageFileName.textContent = "";
+    } else {
+      uploadBox.style.display = "block";
+      imageHint.textContent = "Image is auto-compressed to max 1200px wide, JPEG quality 0.82.";
+    }
+  });
+
+  uploadBox.addEventListener("click", () => imageInput.click());
+
+  imageInput.addEventListener("change", async () => {
+    const file = imageInput.files[0];
+    if (!file) return;
+    imageFileName.textContent = file.name;
+    imageHint.textContent = "Compressing...";
+
+    try {
+      const { blob, previewUrl } = await compressImage(file, 1200, 0.82);
+      selectedImageBlob = blob;
+      imagePreview.src = previewUrl;
+      imagePreview.style.display = "block";
+      const kb = Math.round(blob.size / 1024);
+      imageHint.textContent = `Compressed to ${kb} KB — ready to upload.`;
+    } catch (err) {
+      imageHint.textContent = "Compression failed: " + err.message;
+      selectedImageBlob = null;
+    }
+  });
+
+  function compressImage(file, maxWidth, quality) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const reader = new FileReader();
+      reader.onload = () => { img.src = reader.result; };
+      reader.onerror = () => reject(new Error("Could not read file"));
+      img.onload = () => {
+        try {
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob((blob) => {
+            if (!blob) return reject(new Error("Canvas toBlob failed"));
+            const previewUrl = URL.createObjectURL(blob);
+            resolve({ blob, previewUrl });
+          }, "image/jpeg", quality);
+        } catch (e) { reject(e); }
+      };
+      img.onerror = () => reject(new Error("Invalid image"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ---------- Submit ----------
   (async () => {
     const session = await requireAuth();
     if (!session) return;
@@ -413,6 +522,13 @@
     e.preventDefault();
     msg.className = "msg";
     btn.disabled = true; btn.textContent = "Creating...";
+
+    // Validate image if toggle is off
+    if (!useDefault.checked && !selectedImageBlob) {
+      btn.disabled = false; btn.textContent = "Create & Send Ticket";
+      showMsg("Please choose an event image or toggle 'Use default ticket icon' back on.", "error");
+      return;
+    }
 
     const fd = new FormData(form);
     const payload = {};
@@ -432,12 +548,38 @@
 
     const { data: { session } } = await window.supabase.auth.getSession();
     if (!session) {
-      btn.disabled = false;
-      btn.textContent = "Create & Send Ticket";
+      btn.disabled = false; btn.textContent = "Create & Send Ticket";
       showMsg("Session expired. Please log in again.", "error");
       return;
     }
     payload.created_by = session.user.id;
+
+    // ---------- Upload event image if toggle is off ----------
+    if (useDefault.checked) {
+      payload.event_image_url = null;
+    } else {
+      try {
+        const ts = Date.now();
+        const rand = Math.random().toString(36).slice(2, 8);
+        const path = `${session.user.id}/${ts}-${rand}.jpg`;
+
+        const { error: upErr } = await window.supabase.storage
+          .from("event-images")
+          .upload(path, selectedImageBlob, { contentType: "image/jpeg", upsert: false });
+
+        if (upErr) throw upErr;
+
+        const { data: pub } = window.supabase.storage
+          .from("event-images")
+          .getPublicUrl(path);
+
+        payload.event_image_url = pub.publicUrl;
+      } catch (err) {
+        btn.disabled = false; btn.textContent = "Create & Send Ticket";
+        showMsg("Image upload failed: " + err.message, "error");
+        return;
+      }
+    }
 
     const { data, error } = await window.supabase
       .from("tickets")
