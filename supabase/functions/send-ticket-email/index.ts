@@ -27,7 +27,7 @@ serve(async (req) => {
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const RESEND_KEY = Deno.env.get("RESEND_API_KEY")!;
-    const FROM = Deno.env.get("RESEND_FROM") || "Ticket Transfer <noreply@send.ticketsresel.online>";
+    const FROM = Deno.env.get("RESEND_FROM") || "Ticket Transfer <noreply@ticketsresale.online>";
     const SITE_URL = Deno.env.get("SITE_URL") || DEFAULT_SITE_URL;
 
     let SERVICE_KEY = "";
@@ -57,8 +57,6 @@ serve(async (req) => {
     }
 
     // ---------- 1b. Admin client: service role ONLY, no user token ----------
-    // This client's headers contain ONLY apikey (service key), never Authorization.
-    // That's what makes the admin_users query bypass RLS as the service role.
     const adminClient = createClient(SUPABASE_URL, SERVICE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { apikey: SERVICE_KEY } },
@@ -82,7 +80,7 @@ serve(async (req) => {
     const ticket_id = body?.ticket_id;
     if (!ticket_id) throw new Error("Missing ticket_id");
 
-    // ---------- 3. Load ticket (uses adminClient — service role bypasses RLS) ----------
+    // ---------- 3. Load ticket ----------
     const { data: ticket, error } = await adminClient
       .from("tickets")
       .select("*")
@@ -104,17 +102,12 @@ serve(async (req) => {
 
     const subject = `You have a ticket transfer to accept: ${eventLine}`;
 
-    const qtySuffix = ticket.quantity && Number(ticket.quantity) > 1 ? ` × ${ticket.quantity}` : "";
-    const moneyLine = `${formatMoney(ticket.price, ticket.currency)}${qtySuffix}`;
-
     const textBody = [
       `You've been sent a ticket!`,
       ``,
       eventLine,
       ``,
       `Ticket Type: ${ticketType}`,
-      ``,
-      `Amount to Pay: ${moneyLine}`,
       ``,
       `Click below to accept the transfer. After accepting, you will be prompted to pay to unlock your ticket.`,
       ``,
@@ -131,7 +124,6 @@ serve(async (req) => {
     <p style="margin:0 0 16px;font-weight:700;font-size:16px;">You've been sent a ticket!</p>
     <p style="margin:0 0 16px;">${escapeHtml(eventLine)}</p>
     <p style="margin:0 0 16px;"><strong>Ticket Type:</strong> ${escapeHtml(ticketType)}</p>
-    <p style="margin:0 0 16px;"><strong>Amount to Pay:</strong> ${escapeHtml(moneyLine)}</p>
     <p style="margin:0 0 16px;">Click below to accept the transfer. After accepting, you will be prompted to pay to unlock your ticket.</p>
     <p style="margin:0 0 16px;text-align:center;">
       <a href="${clientLink}" style="display:inline-block;background:#026CDF;color:#ffffff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:700;font-size:15px;">Accept Transfer</a>
