@@ -100,7 +100,7 @@
     border:1px solid var(--tm-border); border-radius:8px; background:#fafbfc;
   }
 
-  /* NEW: proof banner + edit form */
+  /* NEW: proof banner + full edit form */
   .proof-banner {
     display:flex; align-items:center; gap:10px;
     background:#fff7ed; border:1px solid #fed7aa; color:#9a3412;
@@ -108,16 +108,25 @@
     margin-bottom:14px;
   }
   .edit-form {
-    display:none; margin-top:14px; padding:16px;
+    display:none; margin-top:14px; padding:18px;
     background:#f8fafc; border:1px dashed var(--tm-border); border-radius:8px;
   }
   .edit-form.show { display:block; }
+  .edit-form h3 {
+    font-size:12px; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.5px; color:var(--tm-blue); margin:16px 0 10px;
+  }
+  .edit-form h3:first-child { margin-top:0; }
   .edit-form label { display:block; font-size:12px; font-weight:700; margin-bottom:6px; }
-  .edit-form input {
+  .edit-form input, .edit-form select, .edit-form textarea {
     width:100%; padding:9px 12px; font-size:14px;
     border:1px solid var(--tm-border); border-radius:8px; margin-bottom:12px;
+    font-family:inherit;
   }
+  .edit-form textarea { resize:vertical; min-height:60px; }
   .edit-form .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .edit-form .row-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  .edit-form .full { grid-column:1 / -1; }
 </style>
 </head>
 <body>
@@ -221,23 +230,63 @@
           <button class="btn btn-primary" id="sendEmailBtn" ${status !== "SENT" ? "disabled" : ""}>
             ${status === "SENT" ? "📧 Send Ticket Email to Client" : "Email already sent"}
           </button>
-          <button class="btn btn-ghost" id="editRecipientBtn" onclick="toggleEditForm()">✏️ Edit Recipient</button>
+          <button class="btn btn-ghost" id="editRecipientBtn" onclick="toggleEditForm()">✏️ Edit Ticket</button>
         </div>
         <div class="msg" id="msg"></div>
 
         <div class="edit-form" id="editForm">
+          <h3>Event</h3>
           <div class="row">
-            <div>
-              <label>Client Name</label>
-              <input type="text" id="editName" value="${esc(ticket.client_name)}" />
-            </div>
-            <div>
-              <label>Client Email</label>
-              <input type="email" id="editEmail" value="${esc(ticket.client_email)}" />
-            </div>
+            <div><label>Event Name</label><input type="text" id="e_event_name" value="${esc(ticket.event_name)}" /></div>
+            <div><label>Category (type anything)</label><input type="text" id="e_event_category" value="${esc(ticket.event_category)}" /></div>
+            <div class="full"><label>Description</label><textarea id="e_event_description">${esc(ticket.event_description)}</textarea></div>
+            <div><label>Start Date</label><input type="date" id="e_event_date_start" value="${esc(ticket.event_date_start)}" /></div>
+            <div><label>Start Time</label><input type="time" id="e_event_time_start" value="${esc(ticket.event_time_start)}" /></div>
+            <div><label>End Date</label><input type="date" id="e_event_date_end" value="${esc(ticket.event_date_end)}" /></div>
+            <div><label>End Time</label><input type="time" id="e_event_time_end" value="${esc(ticket.event_time_end)}" /></div>
+            <div><label>Doors Open</label><input type="time" id="e_doors_open_time" value="${esc(ticket.doors_open_time)}" /></div>
+            <div><label>Age Restriction</label><input type="text" id="e_age_restriction" value="${esc(ticket.age_restriction)}" /></div>
           </div>
+
+          <h3>Venue</h3>
+          <div class="row">
+            <div class="full"><label>Venue Name</label><input type="text" id="e_venue_name" value="${esc(ticket.venue_name)}" /></div>
+            <div class="full"><label>Address</label><input type="text" id="e_venue_address" value="${esc(ticket.venue_address)}" /></div>
+            <div><label>City</label><input type="text" id="e_venue_city" value="${esc(ticket.venue_city)}" /></div>
+            <div><label>Country</label><input type="text" id="e_venue_country" value="${esc(ticket.venue_country)}" /></div>
+          </div>
+
+          <h3>Seat &amp; Tier</h3>
+          <div class="row-3">
+            <div><label>Tier</label><input type="text" id="e_ticket_tier" value="${esc(ticket.ticket_tier)}" /></div>
+            <div><label>Section</label><input type="text" id="e_section" value="${esc(ticket.section)}" /></div>
+            <div><label>Row</label><input type="text" id="e_row_label" value="${esc(ticket.row_label)}" /></div>
+            <div><label>Seat Number</label><input type="text" id="e_seat_number" value="${esc(ticket.seat_number)}" /></div>
+            <div><label>Seat Type</label><input type="text" id="e_seat_type" value="${esc(ticket.seat_type)}" /></div>
+            <div><label>Quantity</label><input type="number" min="1" id="e_quantity" value="${esc(ticket.quantity)}" /></div>
+            <div><label>Entry Gate</label><input type="text" id="e_entry_gate" value="${esc(ticket.entry_gate)}" /></div>
+            <div><label>Ticket Number</label><input type="text" id="e_ticket_number" value="${esc(ticket.ticket_number)}" /></div>
+          </div>
+          <div><label>Terms &amp; Conditions</label><textarea id="e_terms_and_conditions">${esc(ticket.terms_and_conditions)}</textarea></div>
+
+          <h3>Client</h3>
+          <div class="row-3">
+            <div><label>Client Name</label><input type="text" id="e_client_name" value="${esc(ticket.client_name)}" /></div>
+            <div><label>Client Email</label><input type="email" id="e_client_email" value="${esc(ticket.client_email)}" /></div>
+            <div><label>Client Phone</label><input type="text" id="e_client_phone" value="${esc(ticket.client_phone)}" /></div>
+          </div>
+
+          <h3>Payment</h3>
+          <div class="row">
+            <div><label>Price</label><input type="number" step="0.01" min="0" id="e_price" value="${esc(ticket.price)}" /></div>
+            <div><label>Currency</label><input type="text" id="e_currency" value="${esc(ticket.currency)}" /></div>
+            <div><label>Payment Method</label><input type="text" id="e_payment_method" value="${esc(ticket.payment_method)}" /></div>
+            <div><label>Payment Deadline</label><input type="datetime-local" id="e_payment_deadline" value="${ticket.payment_deadline ? new Date(ticket.payment_deadline).toISOString().slice(0,16) : ""}" /></div>
+            <div class="full"><label>Payment Instructions</label><textarea id="e_payment_instructions">${esc(ticket.payment_instructions)}</textarea></div>
+          </div>
+
           <div class="actions">
-            <button class="btn btn-primary" onclick="saveRecipient()">Save &amp; Reset to SENT</button>
+            <button class="btn btn-primary" onclick="saveAll()">Save All Changes &amp; Reset to SENT</button>
             <button class="btn btn-ghost" onclick="toggleEditForm()">Cancel</button>
           </div>
         </div>
@@ -323,25 +372,55 @@
     if (f) f.classList.toggle("show");
   }
 
-  async function saveRecipient() {
-    const name = document.getElementById("editName").value.trim();
-    const email = document.getElementById("editEmail").value.trim();
-    if (!name || !email) { toast("Name and email are required", "error"); return; }
+  async function saveAll() {
+    const g = (id) => document.getElementById(id).value;
+    const payload = {
+      event_name: g("e_event_name"),
+      event_category: g("e_event_category"),
+      event_description: g("e_event_description") || null,
+      event_date_start: g("e_event_date_start") || null,
+      event_time_start: g("e_event_time_start") || null,
+      event_date_end: g("e_event_date_end") || null,
+      event_time_end: g("e_event_time_end") || null,
+      doors_open_time: g("e_doors_open_time") || null,
+      age_restriction: g("e_age_restriction") || null,
+      venue_name: g("e_venue_name") || null,
+      venue_address: g("e_venue_address") || null,
+      venue_city: g("e_venue_city") || null,
+      venue_country: g("e_venue_country") || null,
+      ticket_tier: g("e_ticket_tier") || null,
+      section: g("e_section") || null,
+      row_label: g("e_row_label") || null,
+      seat_number: g("e_seat_number") || null,
+      seat_type: g("e_seat_type") || null,
+      quantity: parseInt(g("e_quantity") || "1", 10),
+      entry_gate: g("e_entry_gate") || null,
+      ticket_number: g("e_ticket_number") || null,
+      terms_and_conditions: g("e_terms_and_conditions") || null,
+      client_name: g("e_client_name"),
+      client_email: g("e_client_email"),
+      client_phone: g("e_client_phone") || null,
+      price: parseFloat(g("e_price") || "0"),
+      currency: g("e_currency"),
+      payment_method: g("e_payment_method") || "both",
+      payment_deadline: g("e_payment_deadline") ? new Date(g("e_payment_deadline")).toISOString() : null,
+      payment_instructions: g("e_payment_instructions") || null,
+      transfer_status: "SENT",
+      sent_at: null,
+      approved_at: null,
+    };
+
+    if (!payload.event_name || !payload.client_name || !payload.client_email) {
+      toast("Event name, client name and client email are required", "error");
+      return;
+    }
 
     const { error } = await window.supabase
-      .from("tickets")
-      .update({
-        client_name: name,
-        client_email: email,
-        transfer_status: "SENT",
-        sent_at: null,
-        approved_at: null,
-      })
-      .eq("id", ticket.id);
+      .from("tickets").update(payload).eq("id", ticket.id);
 
     if (error) { toast("Save failed: " + error.message, "error"); return; }
 
-    toast("Recipient updated — resend the email to the new address", "success");
+    toast("Ticket updated — resend the email to the client", "success");
     await loadTicket();
     render();
   }
