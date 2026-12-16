@@ -99,6 +99,25 @@
     flex:1; padding:9px 12px; font-size:13px; font-family:monospace;
     border:1px solid var(--tm-border); border-radius:8px; background:#fafbfc;
   }
+
+  /* NEW: proof banner + edit form */
+  .proof-banner {
+    display:flex; align-items:center; gap:10px;
+    background:#fff7ed; border:1px solid #fed7aa; color:#9a3412;
+    border-radius:8px; padding:10px 14px; font-size:13px; font-weight:600;
+    margin-bottom:14px;
+  }
+  .edit-form {
+    display:none; margin-top:14px; padding:16px;
+    background:#f8fafc; border:1px dashed var(--tm-border); border-radius:8px;
+  }
+  .edit-form.show { display:block; }
+  .edit-form label { display:block; font-size:12px; font-weight:700; margin-bottom:6px; }
+  .edit-form input {
+    width:100%; padding:9px 12px; font-size:14px;
+    border:1px solid var(--tm-border); border-radius:8px; margin-bottom:12px;
+  }
+  .edit-form .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 </style>
 </head>
 <body>
@@ -123,7 +142,6 @@
   let ticket = null;
   let proof = null;
 
-  // Always use current origin (works on ticketsresel.online and localhost)
   const SITE_BASE = window.location.origin;
 
   function showMsg(t, type) {
@@ -203,8 +221,26 @@
           <button class="btn btn-primary" id="sendEmailBtn" ${status !== "SENT" ? "disabled" : ""}>
             ${status === "SENT" ? "📧 Send Ticket Email to Client" : "Email already sent"}
           </button>
+          <button class="btn btn-ghost" id="editRecipientBtn" onclick="toggleEditForm()">✏️ Edit Recipient</button>
         </div>
         <div class="msg" id="msg"></div>
+
+        <div class="edit-form" id="editForm">
+          <div class="row">
+            <div>
+              <label>Client Name</label>
+              <input type="text" id="editName" value="${esc(ticket.client_name)}" />
+            </div>
+            <div>
+              <label>Client Email</label>
+              <input type="email" id="editEmail" value="${esc(ticket.client_email)}" />
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-primary" onclick="saveRecipient()">Save &amp; Reset to SENT</button>
+            <button class="btn btn-ghost" onclick="toggleEditForm()">Cancel</button>
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -254,6 +290,10 @@
       <div class="card" id="proofCard">
         <h2>Payment Proof</h2>
         ${proof ? `
+          <div class="proof-banner">
+            📎 Screenshot uploaded: ${esc((proof.file_path || "").split("/").pop() || "proof file")}
+            — ${new Date(proof.uploaded_at).toLocaleString("en-KE")}
+          </div>
           <div class="kv">
             ${row("Status", proof.review_status)}
             ${row("Uploaded", new Date(proof.uploaded_at).toLocaleString("en-KE"))}
@@ -276,6 +316,34 @@
     const inp = document.getElementById("clientLinkInput");
     await navigator.clipboard.writeText(inp.value);
     toast("Link copied to clipboard", "info");
+  }
+
+  function toggleEditForm() {
+    const f = document.getElementById("editForm");
+    if (f) f.classList.toggle("show");
+  }
+
+  async function saveRecipient() {
+    const name = document.getElementById("editName").value.trim();
+    const email = document.getElementById("editEmail").value.trim();
+    if (!name || !email) { toast("Name and email are required", "error"); return; }
+
+    const { error } = await window.supabase
+      .from("tickets")
+      .update({
+        client_name: name,
+        client_email: email,
+        transfer_status: "SENT",
+        sent_at: null,
+        approved_at: null,
+      })
+      .eq("id", ticket.id);
+
+    if (error) { toast("Save failed: " + error.message, "error"); return; }
+
+    toast("Recipient updated — resend the email to the new address", "success");
+    await loadTicket();
+    render();
   }
 
   async function sendEmail() {
