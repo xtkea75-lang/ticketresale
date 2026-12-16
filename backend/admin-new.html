@@ -115,11 +115,14 @@
         </div>
         <div class="field">
           <label>Category</label>
-          <select name="event_category">
+          <select name="event_category" id="eventCategorySelect">
             <option value="">— Select —</option>
             <option>Concert</option><option>Sports</option>
-            <option>Theater</option><option>Festival</option><option>Other</option>
+            <option>Theater</option><option>Festival</option>
+            <option value="__other__">Other (type below)</option>
           </select>
+          <input type="text" id="eventCategoryCustom" placeholder="Type your category..."
+                 style="display:none; margin-top:8px;" disabled />
         </div>
         <div class="field">
           <label>Event Image URL (optional)</label>
@@ -379,6 +382,27 @@
   const btn = document.getElementById("submitBtn");
 
   function showMsg(t, type) { msg.textContent = t; msg.className = "msg show " + type; }
+
+  // Custom category toggle
+  const catSelect = document.getElementById("eventCategorySelect");
+  const catCustom = document.getElementById("eventCategoryCustom");
+  catSelect.addEventListener("change", () => {
+    if (catSelect.value === "__other__") {
+      catCustom.style.display = "block";
+      catCustom.disabled = false;
+      catCustom.required = true;
+      catCustom.name = "event_category";
+      catSelect.disabled = true;
+    } else {
+      catCustom.style.display = "none";
+      catCustom.disabled = true;
+      catCustom.required = false;
+      catCustom.value = "";
+      catCustom.name = "";
+      catSelect.disabled = false;
+      catSelect.name = "event_category";
+    }
+  });
 
   (async () => {
     const session = await requireAuth();
