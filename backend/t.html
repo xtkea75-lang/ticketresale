@@ -70,6 +70,9 @@
     display:flex; align-items:center; justify-content:center; color:#fff;
     font-size:20px; overflow:hidden;
   }
+  .ticket-stub .icon img {
+    width:100%; height:100%; object-fit:cover; display:block;
+  }
   .ticket-stub .info { flex:1; }
   .ticket-stub .tier { font-size:15px; font-weight:800; }
   .ticket-stub .seat { font-size:13px; color:var(--tm-gray); margin-top:2px; }
@@ -192,6 +195,13 @@
     return price * qty;
   }
 
+  // Icon block: image if admin uploaded one, else 🎟️
+  function stubIcon() {
+    return ticket.event_image_url
+      ? `<img src="${esc(ticket.event_image_url)}" alt="Event" />`
+      : "🎟️";
+  }
+
   function render() {
     if (!ticket) return;
     const status = ticket.transfer_status || "SENT";
@@ -221,7 +231,7 @@
       <div class="card">
         <h2>Your Ticket</h2>
         <div class="ticket-stub">
-          <div class="icon">🎟️</div>
+          <div class="icon">${stubIcon()}</div>
           <div class="info">
             <div class="tier">${esc(ticket.ticket_tier || "General")} · ${esc(ticket.quantity)} × Ticket</div>
             <div class="seat">${esc(ticket.section || "")}${ticket.row_label ? " · Row " + esc(ticket.row_label) : ""}${ticket.seat_number ? " · Seat " + esc(ticket.seat_number) : ""}</div>
@@ -408,7 +418,7 @@
       <div class="card">
         <h2>Your Ticket</h2>
         <div class="ticket-stub">
-          <div class="icon">🎟️</div>
+          <div class="icon">${stubIcon()}</div>
           <div class="info">
             <div class="tier">${esc(ticket.event_name)}</div>
             <div class="seat">${formatDate(ticket.event_date_start, ticket.event_time_start)}</div>
