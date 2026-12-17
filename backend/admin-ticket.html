@@ -35,7 +35,6 @@
   main { max-width:880px; margin:0 auto; padding:32px 24px 80px; }
   .loading { text-align:center; padding:60px; color:var(--tm-gray); }
 
-  /* NEW: event hero banner */
   .event-hero {
     position:relative; border-radius:var(--radius); overflow:hidden;
     margin-bottom:20px; box-shadow:var(--shadow);
@@ -63,7 +62,6 @@
     font-size:13px; opacity:0.9; margin-top:6px;
     text-shadow:0 1px 4px rgba(0,0,0,0.4);
   }
-  /* fallback (no image): solid blue */
   .event-hero.no-image { background:linear-gradient(135deg, var(--tm-blue) 0%, var(--tm-blue-dark) 100%); }
   .event-hero.no-image::after { display:none; }
 
@@ -243,15 +241,15 @@
     const clientLink = `${SITE_BASE}/t.html?token=${ticket.access_token}`;
     const status = ticket.transfer_status || "SENT";
     const hasImage = !!ticket.event_image_url;
+    const senderLine = ticket.sender_name ? ` · Sent by ${esc(ticket.sender_name)}` : "";
 
-    // Build the hero banner
     const heroHtml = hasImage ? `
       <div class="event-hero">
         <img class="hero-bg" src="${esc(ticket.event_image_url)}" alt="${esc(ticket.event_name)}" />
         <div class="hero-content">
           <span class="badge ${status}">${status.replace("_"," ")}</span>
           <h1>${esc(ticket.event_name)}</h1>
-          <div class="sub">Ticket #${esc(ticket.ticket_number || "—")} · ${esc(ticket.client_name)}</div>
+          <div class="sub">Ticket #${esc(ticket.ticket_number || "—")} · ${esc(ticket.client_name)}${senderLine}</div>
         </div>
       </div>
     ` : `
@@ -259,7 +257,7 @@
         <div class="hero-content">
           <span class="badge ${status}">${status.replace("_"," ")}</span>
           <h1>${esc(ticket.event_name)}</h1>
-          <div class="sub">Ticket #${esc(ticket.ticket_number || "—")} · ${esc(ticket.client_name)}</div>
+          <div class="sub">Ticket #${esc(ticket.ticket_number || "—")} · ${esc(ticket.client_name)}${senderLine}</div>
         </div>
       </div>
     `;
@@ -285,6 +283,7 @@
           <h3>Event</h3>
           <div class="row">
             <div><label>Event Name</label><input type="text" id="e_event_name" value="${esc(ticket.event_name)}" /></div>
+            <div><label>Sender Name (shown in email)</label><input type="text" id="e_sender_name" value="${esc(ticket.sender_name || "")}" placeholder="e.g. Olivia" /></div>
             <div><label>Category (type anything)</label><input type="text" id="e_event_category" value="${esc(ticket.event_category)}" /></div>
             <div class="full"><label>Description</label><textarea id="e_event_description">${esc(ticket.event_description)}</textarea></div>
             <div><label>Start Date</label><input type="date" id="e_event_date_start" value="${esc(ticket.event_date_start)}" /></div>
@@ -441,6 +440,7 @@
     const g = (id) => document.getElementById(id).value;
     const payload = {
       event_name: g("e_event_name"),
+      sender_name: g("e_sender_name") || null,
       event_category: g("e_event_category"),
       event_description: g("e_event_description") || null,
       event_date_start: g("e_event_date_start") || null,
