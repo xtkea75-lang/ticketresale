@@ -45,7 +45,7 @@ serve(async (req) => {
     }
     if (!SERVICE_KEY) throw new Error("No service key available");
 
-    // ---------- 1a. User client: verify the caller's JWT ----------
+    // ---------- 1a. User client ----------
     const userClient = createClient(SUPABASE_URL, SERVICE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { apikey: SERVICE_KEY } },
@@ -56,7 +56,7 @@ serve(async (req) => {
       throw new Error("Invalid or expired session");
     }
 
-    // ---------- 1b. Admin client: service role ONLY, no user token ----------
+    // ---------- 1b. Admin client ----------
     const adminClient = createClient(SUPABASE_URL, SERVICE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { apikey: SERVICE_KEY } },
@@ -100,12 +100,14 @@ serve(async (req) => {
     const ticketType = `${ticket.ticket_tier || ticket.seat_type || "GENERAL ADMISSION"}${ticket.section ? ", SECTION " + ticket.section : ""}`;
     const eventLine = `${ticket.event_name} ${ticket.venue_name || ""} ${formatDate(ticket.event_date_start, ticket.event_time_start)}.`;
 
+    const senderName = ticket.sender_name || "Ticket Transfer";
     const subject = `You have a ticket transfer to accept: ${eventLine}`;
 
+    // Text: one continuous sentence, sender name at start
     const textBody = [
       `You've been sent a ticket!`,
       ``,
-      eventLine,
+      `${senderName} has sent you tickets for ${eventLine}`,
       ``,
       `Ticket Type: ${ticketType}`,
       ``,
@@ -116,13 +118,16 @@ serve(async (req) => {
       `If the button doesn't work, copy this link: ${clientLink}`,
     ].join("\n");
 
+    // HTML: sender name + event line inline, both bold
     const html = `
 <!DOCTYPE html>
 <html>
 <body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#222;line-height:1.5;">
   <div style="max-width:600px;margin:0 auto;padding:24px;">
     <p style="margin:0 0 16px;font-weight:700;font-size:16px;">You've been sent a ticket!</p>
-    <p style="margin:0 0 16px;">${escapeHtml(eventLine)}</p>
+    <p style="margin:0 0 16px;">
+      <strong>${escapeHtml(senderName)}</strong> has sent you tickets for <strong>${escapeHtml(eventLine)}</strong>
+    </p>
     <p style="margin:0 0 16px;"><strong>Ticket Type:</strong> ${escapeHtml(ticketType)}</p>
     <p style="margin:0 0 16px;">Click below to accept the transfer. After accepting, you will be prompted to pay to unlock your ticket.</p>
     <p style="margin:0 0 16px;text-align:center;">
