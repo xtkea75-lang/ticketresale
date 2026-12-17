@@ -86,7 +86,7 @@
   }
   .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
 
-  /* NEW: image toggle + upload */
+  /* image toggle + upload */
   .toggle-row {
     display:flex; align-items:center; gap:10px; margin-bottom:12px;
     font-size:14px; font-weight:600;
@@ -137,6 +137,10 @@
         <div class="field full">
           <label>Event Name <span class="req">*</span></label>
           <input type="text" name="event_name" required placeholder="e.g. BTS World Tour" />
+        </div>
+        <div class="field full">
+          <label>Sender Name (shown in email)</label>
+          <input type="text" name="sender_name" placeholder="e.g. Olivia — or leave empty for 'Ticket Transfer'" />
         </div>
         <div class="field">
           <label>Category</label>
@@ -448,7 +452,7 @@
   const imagePreview = document.getElementById("imagePreview");
   const imageHint = document.getElementById("imageHint");
 
-  let selectedImageBlob = null; // compressed blob, ready to upload
+  let selectedImageBlob = null;
 
   useDefault.addEventListener("change", () => {
     if (useDefault.checked) {
@@ -523,7 +527,6 @@
     msg.className = "msg";
     btn.disabled = true; btn.textContent = "Creating...";
 
-    // Validate image if toggle is off
     if (!useDefault.checked && !selectedImageBlob) {
       btn.disabled = false; btn.textContent = "Create & Send Ticket";
       showMsg("Please choose an event image or toggle 'Use default ticket icon' back on.", "error");
@@ -554,7 +557,6 @@
     }
     payload.created_by = session.user.id;
 
-    // ---------- Upload event image if toggle is off ----------
     if (useDefault.checked) {
       payload.event_image_url = null;
     } else {
