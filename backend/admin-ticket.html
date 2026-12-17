@@ -503,7 +503,7 @@
       const base = (typeof SUPABASE_URL !== "undefined" && SUPABASE_URL) || SUPABASE_URL_FALLBACK;
 
       const res = await fetch(
-        `${base}/functions/v1/send-ticket-email-v2`,
+        `${base}/functions/v1/send-ticket-email-v3`,
         {
           method: "POST",
           headers: {
